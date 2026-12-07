@@ -188,6 +188,33 @@ def test_approval_requires_submission(client: TestClient, auth: dict[str, str]) 
     assert "submit" in response.json()["detail"].lower() or "awaiting" in response.json()["detail"].lower()
 
 
+def test_project_totals_include_status_and_search_filters(
+    client: TestClient, auth: dict[str, str]
+) -> None:
+    _create_project(client, auth, "Filtered Atlas Project")
+    _create_project(client, auth, "Filtered Harbor Project")
+
+    response = client.get(
+        "/api/v1/projects",
+        headers=auth,
+        params={"status": "draft", "q": "Atlas"},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["total"] == 1
+    assert [project["name"] for project in payload["items"]] == ["Filtered Atlas Project"]
+
+    response = client.get(
+        "/api/v1/projects",
+        headers=auth,
+        params={"status": "completed", "q": "Filtered"},
+    )
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["total"] == 0
+    assert payload["items"] == []
+
+
 def test_project_isolation_between_organizations(client: TestClient) -> None:
     registration = client.post(
         "/api/v1/auth/register",

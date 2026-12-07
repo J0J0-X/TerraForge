@@ -76,19 +76,14 @@ def list_projects(
 ) -> dict[str, Any]:
     from sqlalchemy import func
 
-    query = select(Project).where(Project.organization_id == access.organization.id)
+    base_query = select(Project).where(Project.organization_id == access.organization.id)
     if status:
-        query = query.where(Project.status == status)
+        base_query = base_query.where(Project.status == status)
     if q:
-        query = query.where(Project.name.ilike(f"%{q}%"))
-    total = int(
-        db.scalar(
-            select(func.count())
-            .select_from(Project)
-            .where(Project.organization_id == access.organization.id)
-        )
-        or 0
-    )
+        base_query = base_query.where(Project.name.ilike(f"%{q}%"))
+
+    total = int(db.scalar(select(func.count()).select_from(base_query.subquery())) or 0)
+    query = base_query
     projects = list(
         db.scalars(query.order_by(Project.updated_at.desc()).limit(limit).offset(offset))
     )
